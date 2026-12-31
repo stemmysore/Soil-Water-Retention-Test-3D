@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Soil Water Retention Test | ಮಣ್ಣಿನ ನೀರು ಹಿಡಿದಿಡುವ ಸಾಮರ್ಥ್ಯ ಪರೀಕ್ಷೆ</title>
+
+  <!-- Tailwind CSS for responsive glassmorphic HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts supporting English & Kannada Unicode -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js ES Module Importmap (jsDelivr CDN) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.6);
+      --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Sans Kannada', sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #label-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Glassmorphic panels */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* 3D CSS2D Callout Labels */
+    .label-3d {
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+      transition: opacity 0.25s ease;
+    }
+    .label-3d.soil-tag {
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.25);
+      font-size: 12px;
+      padding: 4px 10px;
+    }
+    .label-3d.subtle {
+      font-size: 10px;
+      padding: 2px 6px;
+      background: rgba(248, 250, 252, 0.82);
+      color: #334155;
+    }
+    .labels-hidden .label-3d {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Custom Scrollbar for Modals */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Button Active Polish */
+    .btn-active {
+      background: #0284c7 !important;
+      color: #ffffff !important;
+      border-color: #0369a1 !important;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+    .recording-dot {
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas & CSS2D Labels -->
+  <div id="canvas-container"></div>
+  <div id="label-container"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Title Card -->
+    <div class="glass pointer-events-auto rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2.5 max-w-full">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white shadow-sm shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 0c-3.5 4.2-6 7.4-6 10a6 6 0 1012 0c0-2.6-2.5-5.8-6-10z"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 id="ui-title" class="text-sm sm:text-base font-bold leading-tight text-slate-900 truncate">
+          Soil Water Retention Test
+        </h1>
+        <p id="ui-subtitle" class="text-[10px] sm:text-xs text-slate-600 truncate">
+          Grade 6 Science • Ch 11: Nature's Treasures
+        </p>
+      </div>
+    </div>
+
+    <!-- Right Quick Actions: Stopwatch + Lang + Labels + Info -->
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+      <!-- Digital Stopwatch -->
+      <div class="glass rounded-2xl px-3 py-1.5 sm:py-2 flex items-center gap-2">
+        <span id="timer-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="ui-stopwatch" class="font-mono text-sm sm:text-base font-bold tracking-wider text-slate-900">00:00</span>
+        <span class="text-[10px] text-slate-500 font-medium hidden sm:inline">/ 05:00</span>
+      </div>
+
+      <!-- Bilingual Toggle -->
+      <button id="btn-lang" type="button" class="glass hover:bg-white/95 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer">
+        ಕನ್ನಡ
+      </button>
+
+      <!-- Labels ON/OFF -->
+      <button id="btn-labels" type="button" class="glass hover:bg-white/95 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer btn-active">
+        <span id="ui-lbl-btn">Labels: ON</span>
+      </button>
+
+      <!-- Observation Table Toggle -->
+      <button id="btn-table" type="button" class="glass hover:bg-white/95 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer">
+        <span id="ui-table-btn">Table</span>
+      </button>
+
+      <!-- Reset Camera -->
+      <button id="btn-cam-reset" type="button" title="Reset Camera" class="glass hover:bg-white/95 active:scale-95 transition rounded-2xl p-2 text-slate-800 cursor-pointer">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 15A7 7 0 0019 12M18.4 9A7 7 0 005 12"/>
+        </svg>
+      </button>
+
+      <!-- MORE INFO -->
+      <button id="btn-info" type="button" class="glass hover:bg-white/95 active:scale-95 transition rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold text-sky-700 border-sky-200 cursor-pointer">
+        <span id="ui-info-btn">MORE INFO</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- FLOATING RAYCASTER STATS CARD (shows on funnel hover/click) -->
+  <div id="stats-card" class="hidden fixed left-3 top-20 sm:top-24 z-20 glass rounded-2xl p-3 w-56 sm:w-64 transition-all duration-200">
+    <div class="flex items-center justify-between mb-1.5">
+      <div class="flex items-center gap-2">
+        <span id="stats-swatch" class="w-3.5 h-3.5 rounded-full border border-black/20"></span>
+        <h3 id="stats-title" class="text-sm font-bold text-slate-900">Sand</h3>
+      </div>
+      <button id="stats-close" type="button" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1 cursor-pointer">✕</button>
+    </div>
+    <p id="stats-desc" class="text-[11px] text-slate-600 mb-2 leading-snug"></p>
+    <div class="grid grid-cols-2 gap-1.5 text-xs">
+      <div class="bg-white/60 rounded-xl px-2 py-1.5">
+        <div id="stats-lbl-poured" class="text-[10px] text-slate-500">Poured</div>
+        <div id="stats-val-poured" class="font-bold text-sky-700">0 mL</div>
+      </div>
+      <div class="bg-white/60 rounded-xl px-2 py-1.5">
+        <div id="stats-lbl-drained" class="text-[10px] text-slate-500">Drained</div>
+        <div id="stats-val-drained" class="font-bold text-blue-600">0.0 mL</div>
+      </div>
+      <div class="bg-white/60 rounded-xl px-2 py-1.5">
+        <div id="stats-lbl-retained" class="text-[10px] text-slate-500">Retained</div>
+        <div id="stats-val-retained" class="font-bold text-emerald-700">0.0 mL</div>
+      </div>
+      <div class="bg-white/60 rounded-xl px-2 py-1.5">
+        <div id="stats-lbl-percent" class="text-[10px] text-slate-500">Retention %</div>
+        <div id="stats-val-percent" class="font-bold text-amber-700">0.0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE OBSERVATION TABLE OVERLAY -->
+  <section id="obs-panel" class="hidden fixed right-2 top-20 sm:top-24 z-20 glass rounded-2xl p-3 w-[calc(100vw-16px)] sm:w-[440px] max-w-full max-h-[60vh] overflow-auto custom-scroll">
+    <div class="flex items-center justify-between mb-2">
+      <h2 id="ui-obs-heading" class="text-xs sm:text-sm font-bold text-slate-900">
+        Live Observation Table (100g Soil each)
+      </h2>
+      <button id="obs-close" type="button" class="text-slate-500 hover:text-slate-800 text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-white/60 cursor-pointer">✕</button>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-[11px] sm:text-xs text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-300/70 text-slate-600">
+            <th id="th-soil" class="py-1.5 pr-2 font-semibold">Soil Type</th>
+            <th id="th-poured" class="py-1.5 px-1.5 font-semibold text-right">Poured (mL)</th>
+            <th id="th-drained" class="py-1.5 px-1.5 font-semibold text-right">Drained (mL)</th>
+            <th id="th-retained" class="py-1.5 px-1.5 font-semibold text-right">Retained (mL)</th>
+            <th id="th-percent" class="py-1.5 pl-1.5 font-semibold text-right">Retention %</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/70">
+          <tr>
+            <td class="py-2 pr-2 font-semibold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shrink-0"></span>
+              <span id="td-sand-name">Sand</span>
+            </td>
+            <td id="td-sand-poured" class="py-2 px-1.5 text-right font-mono">0</td>
+            <td id="td-sand-drained" class="py-2 px-1.5 text-right font-mono text-blue-700 font-semibold">0.0</td>
+            <td id="td-sand-retained" class="py-2 px-1.5 text-right font-mono text-emerald-700 font-semibold">0.0</td>
+            <td id="td-sand-percent" class="py-2 pl-1.5 text-right font-mono font-bold">0.0%</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-2 font-semibold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-900 inline-block shrink-0"></span>
+              <span id="td-loam-name">Garden Loam</span>
+            </td>
+            <td id="td-loam-poured" class="py-2 px-1.5 text-right font-mono">0</td>
+            <td id="td-loam-drained" class="py-2 px-1.5 text-right font-mono text-blue-700 font-semibold">0.0</td>
+            <td id="td-loam-retained" class="py-2 px-1.5 text-right font-mono text-emerald-700 font-semibold">0.0</td>
+            <td id="td-loam-percent" class="py-2 pl-1.5 text-right font-mono font-bold">0.0%</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-2 font-semibold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-700 inline-block shrink-0"></span>
+              <span id="td-clay-name">Clay</span>
+            </td>
+            <td id="td-clay-poured" class="py-2 px-1.5 text-right font-mono">0</td>
+            <td id="td-clay-drained" class="py-2 px-1.5 text-right font-mono text-blue-700 font-semibold">0.0</td>
+            <td id="td-clay-retained" class="py-2 px-1.5 text-right font-mono text-emerald-700 font-semibold">0.0</td>
+            <td id="td-clay-percent" class="py-2 pl-1.5 text-right font-mono font-bold">0.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="ui-obs-note" class="mt-2 text-[10px] sm:text-[11px] text-slate-600 leading-snug">
+      Retained Water = Water Poured (100 mL) − Drained Water. Click any 3D funnel to inspect its live stats.
+    </p>
+  </section>
+
+  <!-- BOTTOM CONTROL DOCK -->
+  <footer class="fixed bottom-2 left-2 right-2 z-20 flex justify-center pointer-events-none">
+    <div class="glass pointer-events-auto rounded-2xl p-2 sm:p-2.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-4xl">
+      <!-- Soil Selector -->
+      <div class="flex items-center bg-slate-200/60 rounded-xl p-0.5 gap-0.5" role="group">
+        <button data-select="all" class="soil-sel-btn btn-active px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition cursor-pointer">All 3</button>
+        <button data-select="sand" class="soil-sel-btn px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition cursor-pointer">Sand</button>
+        <button data-select="loam" class="soil-sel-btn px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition cursor-pointer">Loam</button>
+        <button data-select="clay" class="soil-sel-btn px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition cursor-pointer">Clay</button>
+      </div>
+
+      <!-- Pour Water Button -->
+      <button id="btn-pour" type="button" class="px-3.5 py-1.5 sm:py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-sky-500/30 flex items-center gap-1.5 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 0c-3.5 4.2-6 7.4-6 10a6 6 0 1012 0c0-2.6-2.5-5.8-6-10z"/>
+        </svg>
+        <span id="ui-pour-btn">Pour Water (100 mL)</span>
+      </button>
+
+      <!-- Timer Controls -->
+      <div class="flex items-center gap-1">
+        <button id="btn-start-pause" type="button" class="px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+          Start
+        </button>
+        <button id="btn-reset" type="button" class="px-3 py-1.5 sm:py-2 rounded-xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+          Reset
+        </button>
+      </div>
+
+      <!-- Speed Toggle -->
+      <button id="btn-speed" type="button" class="px-3 py-1.5 sm:py-2 rounded-xl bg-white/80 hover:bg-white border border-slate-300/80 text-slate-800 text-xs sm:text-sm font-bold transition cursor-pointer">
+        1x
+      </button>
+    </div>
+  </footer>
+
+  <!-- MORE INFO MODAL -->
+  <div id="info-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-900/45 backdrop-blur-sm">
+    <div class="glass bg-white/95 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-white">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80">
+        <h2 id="info-modal-title" class="text-base sm:text-lg font-bold text-slate-900">
+          About This Experiment
+        </h2>
+        <button id="info-close" type="button" class="w-8 h-8 rounded-full hover:bg-slate-200/70 flex items-center justify-center text-slate-600 font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="info-modal-body" class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <!-- Populated dynamically by JS for bilingual EN/KN -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (replaces alert()) -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 glass rounded-full px-4 py-1.5 text-xs font-semibold text-slate-900 shadow-lg pointer-events-none"></div>
+
+  <!-- MAIN THREE.JS SIMULATION SCRIPT -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // -------------------------------------------------------------------------
+    // 1. BILINGUAL DICTIONARY (English / Kannada)
+    // -------------------------------------------------------------------------
+    const I18N = {
+      en: {
+        title: "Soil Water Retention Test",
+        subtitle: "Grade 6 Science • Ch 11: Nature's Treasures",
+        langBtn: "ಕನ್ನಡ",
+        labelsOn: "Labels: ON",
+        labelsOff: "Labels: OFF",
+        tableBtn: "Table",
+        infoBtn: "MORE INFO",
+        all3: "All 3",
+        sand: "Sand",
+        loam: "Garden Loam",
+        loamShort: "Loam",
+        clay: "Clay",
+        pourBtn: "Pour Water (100 mL)",
+        start: "Start",
+        pause: "Pause",
+        reset: "Reset",
+        obsHeading: "Live Observation Table (100g Soil each)",
+        thSoil: "Soil Type",
+        thPoured: "Poured (mL)",
+        thDrained: "Drained (mL)",
+        thRetained: "Retained (mL)",
+        thPercent: "Retention %",
+        obsNote: "Retained Water = Water Poured (100 mL) − Drained Water. Click any 3D funnel to inspect its live stats.",
+        poured: "Poured",
+        drained: "Drained",
+        retained: "Retained",
+        retentionPct: "Retention %",
+        cottonPlug: "Cotton Plug",
+        collectionGlass: "Collection Glass",
+        measuringJar: "100 mL Measuring Jar",
+        funnelLabel: "Plastic Funnel",
+        toastPour: "Pouring 100 mL water...",
+        toastDone: "5:00 minutes complete! Compare the retention %.",
+        toastReset: "Experiment reset.",
+        sandDesc: "Coarse particles, large air spaces. Drains very fast (~18% retained).",
+        loamDesc: "Balanced mix of sand, silt & clay. Ideal for plants (~52% retained).",
+        clayDesc: "Fine dense particles, tiny pores. Holds most water (~82% retained).",
+        infoTitle: "Soil Water Retention Test — Concept Guide",
+        infoHTML: `
+          <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200/70">
+            <h3 class="font-bold text-sky-900 mb-1">1. Porosity & Particle Size</h3>
+            <p><strong>Sand</strong> has large, coarse particles with big gaps (high porosity/permeability), so water passes straight through quickly. <strong>Clay</strong> has very tiny, tightly packed particles, so water moves through very slowly. <strong>Garden Loam</strong> is a balanced mixture of sand, silt, clay, and humus.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/70">
+            <h3 class="font-bold text-emerald-900 mb-1">2. Expected Results after 5 Minutes (100 mL poured)</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li><strong>Sand:</strong> ~82 mL drained, ~18 mL retained (<strong>18%</strong> retention)</li>
+              <li><strong>Garden Loam:</strong> ~48 mL drained, ~52 mL retained (<strong>52%</strong> retention)</li>
+              <li><strong>Clay:</strong> ~18 mL drained, ~82 mL retained (<strong>82%</strong> retention)</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/70">
+            <h3 class="font-bold text-amber-900 mb-1">3. Agricultural Suitability</h3>
+            <p><strong>Garden Loam</strong> is the best soil for farming and gardening because it retains enough moisture for roots while draining excess water so roots can breathe. Sandy soil dries out too quickly; clay soil can become waterlogged.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-1">4. Conclusion</h3>
+            <p>Water retention capacity is highest in <strong>Clay</strong>, moderate in <strong>Garden Loam</strong>, and lowest in <strong>Sand</strong>.</p>
+          </div>
+        `
+      },
+      kn: {
+        title: "ಮಣ್ಣಿನ ನೀರು ಹಿಡಿದಿಡುವ ಸಾಮರ್ಥ್ಯ ಪರೀಕ್ಷೆ",
+        subtitle: "6ನೇ ತರಗತಿ ವಿಜ್ಞಾನ • ಅಧ್ಯಾಯ 11: ನಿಸರ್ಗದ ಸಂಪತ್ತು",
+        langBtn: "English",
+        labelsOn: "ಲೇಬಲ್‌ಗಳು: ಆನ್",
+        labelsOff: "ಲೇಬಲ್‌ಗಳು: ಆಫ್",
+        tableBtn: "ಕೋಷ್ಟಕ",
+        infoBtn: "ಹೆಚ್ಚಿನ ಮಾಹಿತಿ",
+        all3: "ಎಲ್ಲಾ 3",
+        sand: "ಮರಳು",
+        loam: "ತೋಟದ ಮಣ್ಣು",
+        loamShort: "ತೋಟದ ಮಣ್ಣು",
+        clay: "ಜೇಡಿಮಣ್ಣು",
+        pourBtn: "ನೀರು ಸುರಿಯಿರಿ (100 mL)",
+        start: "ಪ್ರಾರಂಭಿಸಿ",
+        pause: "ವಿರಾಮ",
+        reset: "ಮರುಹೊಂದಿಸಿ",
+        obsHeading: "ನೇರ ವೀಕ್ಷಣಾ ಕೋಷ್ಟಕ (ಪ್ರತಿ ಮಣ್ಣು 100g)",
+        thSoil: "ಮಣ್ಣಿನ ವಿಧ",
+        thPoured: "ಸುರಿದ ನೀರು (mL)",
+        thDrained: "ಬಸಿದ ನೀರು (mL)",
+        thRetained: "ಹಿಡಿದಿಟ್ಟ ನೀರು (mL)",
+        thPercent: "ಧಾರಣ %",
+        obsNote: "ಹಿಡಿದಿಟ್ಟ ನೀರು = ಸುರಿದ ನೀರು (100 mL) − ಬಸಿದ ನೀರು. ವಿವರಗಳಿಗಾಗಿ ಯಾವುದೇ 3D ಫನಲ್ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.",
+        poured: "ಸುರಿದ ನೀರು",
+        drained: "ಬಸಿದ ನೀರು",
+        retained: "ಹಿಡಿದಿಟ್ಟ ನೀರು",
+        retentionPct: "ಧಾರಣ %",
+        cottonPlug: "ಹತ್ತಿ ಪ್ಲಗ್",
+        collectionGlass: "ಸಂಗ್ರಹಣಾ ಲೋಟ",
+        measuringJar: "100 mL ಅಳತೆ ಜಾರ್",
+        funnelLabel: "ಪ್ಲಾಸ್ಟಿಕ್ ಫನಲ್",
+        toastPour: "100 mL ನೀರು ಸುರಿಯಲಾಗುತ್ತಿದೆ...",
+        toastDone: "5:00 ನಿಮಿಷ ಪೂರ್ಣಗೊಂಡಿದೆ! ನೀರಿನ ಧಾರಣ % ಹೋಲಿಸಿ.",
+        toastReset: "ಪ್ರಯೋಗ ಮರುಹೊಂದಿಸಲಾಗಿದೆ.",
+        sandDesc: "ದೊಡ್ಡ ಕಣಗಳು ಮತ್ತು ವಿಶಾಲ ರಂಧ್ರಗಳು. ನೀರು ಬಹಳ ವೇಗವಾಗಿ ಬಸಿಯುತ್ತದೆ (~18% ಧಾರಣ).",
+        loamDesc: "ಮರಳು, ಹೂಳು ಮತ್ತು ಜೇಡಿಮಣ್ಣಿನ ಸಮತೋಲಿತ ಮಿಶ್ರಣ. ಸಸ್ಯಗಳಿಗೆ ಉತ್ತಮ (~52% ಧಾರಣ).",
+        clayDesc: "ಸೂಕ್ಷ್ಮ ಮತ್ತು ದಟ್ಟ ಕಣಗಳು. ಅತಿ ಹೆಚ್ಚು ನೀರನ್ನು ಹಿಡಿದಿಟ್ಟುಕೊಳ್ಳುತ್ತದೆ (~82% ಧಾರಣ).",
+        infoTitle: "ಮಣ್ಣಿನ ನೀರು ಹಿಡಿದಿಡುವ ಸಾಮರ್ಥ್ಯ — ಮಾಹಿತಿ",
+        infoHTML: `
+          <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200/70">
+            <h3 class="font-bold text-sky-900 mb-1">1. ರಂಧ್ರತೆ ಮತ್ತು ಕಣಗಳ ಗಾತ್ರ</h3>
+            <p><strong>ಮರಳು</strong> ದೊಡ್ಡ ಕಣಗಳನ್ನು ಹೊಂದಿದ್ದು ಕಣಗಳ ನಡುವೆ ಹೆಚ್ಚು ಗಾಳಿ ಜಾಗವಿರುತ್ತದೆ. ಆದ್ದರಿಂದ ನೀರು ಬಹಳ ಬೇಗ ಕೆಳಗೆ ಹರಿಯುತ್ತದೆ. <strong>ಜೇಡಿಮಣ್ಣು</strong> ಅತಿ ಸೂಕ್ಷ್ಮ ಕಣಗಳನ್ನು ಹೊಂದಿರುವುದರಿಂದ ನೀರು ನಿಧಾನವಾಗಿ ಬಸಿಯುತ್ತದೆ. <strong>ತೋಟದ ಮಣ್ಣು</strong> ಮರಳು, ಹೂಳು, ಜೇಡಿಮಣ್ಣು ಮತ್ತು ಹ್ಯೂಮಸ್ ಮಿಶ್ರಣವಾಗಿದೆ.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/70">
+            <h3 class="font-bold text-emerald-900 mb-1">2. 5 ನಿಮಿಷಗಳ ನಂತರದ ಫಲಿತಾಂಶಗಳು (100 mL ನೀರು)</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li><strong>ಮರಳು:</strong> ~82 mL ಬಸಿದ ನೀರು, ~18 mL ಹಿಡಿದಿಟ್ಟ ನೀರು (<strong>18%</strong>)</li>
+              <li><strong>ತೋಟದ ಮಣ್ಣು:</strong> ~48 mL ಬಸಿದ ನೀರು, ~52 mL ಹಿಡಿದಿಟ್ಟ ನೀರು (<strong>52%</strong>)</li>
+              <li><strong>ಜೇಡಿಮಣ್ಣು:</strong> ~18 mL ಬಸಿದ ನೀರು, ~82 mL ಹಿಡಿದಿಟ್ಟ ನೀರು (<strong>82%</strong>)</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/70">
+            <h3 class="font-bold text-amber-900 mb-1">3. ಕೃಷಿ ಉಪಯುಕ್ತತೆ</h3>
+            <p><strong>ತೋಟದ ಮಣ್ಣು</strong> ಕೃಷಿ ಮತ್ತು ತೋಟಗಾರಿಕೆಗೆ ಅತ್ಯುತ್ತಮವಾಗಿದೆ. ಇದು ಬೇರುಗಳಿಗೆ ಅಗತ್ಯವಿರುವ ತೇವಾಂಶವನ್ನು ಹಿಡಿದಿಟ್ಟುಕೊಳ್ಳುತ್ತದೆ ಮತ್ತು ಹೆಚ್ಚುವರಿ ನೀರನ್ನು ಬಸಿಯಲು ಬಿಡುತ್ತದೆ.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-1">4. ಪ್ರಯೋಗದ ತೀರ್ಮಾನ</h3>
+            <p>ನೀರು ಹಿಡಿದಿಡುವ ಸಾಮರ್ಥ್ಯ <strong>ಜೇಡಿಮಣ್ಣಿನಲ್ಲಿ ಅತಿ ಹೆಚ್ಚು</strong>, <strong>ತೋಟದ ಮಣ್ಣಿನಲ್ಲಿ ಮಧ್ಯಮ</strong> ಮತ್ತು <strong>ಮರಳಿನಲ್ಲಿ ಅತಿ ಕಡಿಮೆ</strong> ಇರುತ್ತದೆ.</p>
+          </div>
+        `
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. SIMULATION STATE & SOIL PARAMETERS
+    // -------------------------------------------------------------------------
+    const MAX_TIME = 300; // 5 simulated minutes (seconds)
+    let lang = 'en';
+    let labelsVisible = true;
+    let selectedSoil = 'all'; // 'all' | 'sand' | 'loam' | 'clay'
+    let simTime = 0;
+    let isRunning = false;
+    let speed = 1; // 1x or 5x
+    let activeHoverKey = null;
+    let lockedInspectKey = null;
+
+    // Target drained volumes at 05:00 (out of 100 mL poured)
+    const SOILS = {
+      sand: {
+        key: 'sand',
+        x: -2.4,
+        colorDry: 0xd9b36c,
+        colorWet: 0x9c7634,
+        targetDrained: 82, // 18 mL retained (18%)
+        drainRateK: 0.045, // fast exponential drain
+        dripInterval: 0.14,
+        poured: 0,
+        drained: 0,
+        wetness: 0,
+        nextDrip: 0,
+        dripTimer: 0
+      },
+      loam: {
+        key: 'loam',
+        x: 0.0,
+        colorDry: 0x6b4731,
+        colorWet: 0x3b2416,
+        targetDrained: 48, // 52 mL retained (52%)
+        drainRateK: 0.015, // medium steady drain
+        dripInterval: 0.45,
+        poured: 0,
+        drained: 0,
+        wetness: 0,
+        nextDrip: 0,
+        dripTimer: 0
+      },
+      clay: {
+        key: 'clay',
+        x: 2.4,
+        colorDry: 0x9e5f50,
+        colorWet: 0x63362c,
+        targetDrained: 18, // 82 mL retained (82%)
+        drainRateK: 0.006, // very slow occasional drain
+        dripInterval: 1.45,
+        poured: 0,
+        drained: 0,
+        wetness: 0,
+        nextDrip: 0,
+        dripTimer: 0
+      }
+    };
+
+    // Pour animation queue
+    const pourQueue = [];
+    let activePour = null;
+
+    // -------------------------------------------------------------------------
+    // 3. PROCEDURAL CANVAS TEXTURES (zero external assets)
+    // -------------------------------------------------------------------------
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c9a67a';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 88, 46, 0.08)' : 'rgba(240, 215, 180, 0.08)';
+        const y = Math.random() * 512;
+        ctx.fillRect(0, y, 512, 1 + Math.random() * 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1.5);
+      return tex;
+    }
+
+    function createSoilTexture(type) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      if (type === 'sand') {
+        ctx.fillStyle = '#dfb973';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 3200; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,244,214,0.45)' : 'rgba(160,115,50,0.45)';
+          const s = 1 + Math.random() * 2.5;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, s, s);
+        }
+      } else if (type === 'loam') {
+        ctx.fillStyle = '#6c4932';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2400; i++) {
+          ctx.fillStyle = Math.random() > 0.65 ? 'rgba(42,26,14,0.5)' : (Math.random() > 0.5 ? 'rgba(130,96,65,0.4)' : 'rgba(92,115,62,0.22)');
+          const s = 1.5 + Math.random() * 3.5;
+          ctx.beginPath();
+          ctx.arc(Math.random() * 256, Math.random() * 256, s * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = '#a06052';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(120,70,60,0.2)' : 'rgba(175,130,118,0.18)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 3 + Math.random() * 8);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createGraduationTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.font = 'bold 18px Inter, sans-serif';
+      for (let ml = 20; ml <= 100; ml += 20) {
+        const y = 230 - (ml / 100) * 195;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(95, y);
+        ctx.lineTo(132, y);
+        ctx.stroke();
+        ctx.fillText(ml + ' mL', 138, y + 6);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. THREE.JS SCENE, CAMERA, RENDERERS & LIGHTING
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const labelContainer = document.getElementById('label-container');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe6eef6);
+    scene.fog = new THREE.Fog(0xe6eef6, 14, 32);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    const DEFAULT_CAM_POS = new THREE.Vector3(0, 3.8, 9.2);
+    const DEFAULT_TARGET = new THREE.Vector3(0, 1.55, 0);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelContainer.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 16;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+    hemiLight.position.set(0, 10, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffcf5, 1.15);
+    dirLight.position.set(5, 9, 6);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 25;
+    const d = 6;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+    rimLight.position.set(-5, 4, -5);
+    scene.add(rimLight);
+
+    // -------------------------------------------------------------------------
+    // 5. LAB BENCH, RACK, FUNNELS, SOIL, GLASSES & MEASURING JAR
+    // -------------------------------------------------------------------------
+    const benchGeo = new THREE.BoxGeometry(12.5, 0.45, 5.2);
+    const benchMat = new THREE.MeshStandardMaterial({
+      map: createWoodTexture(),
+      roughness: 0.55,
+      metalness: 0.05
+    });
+    const bench = new THREE.Mesh(benchGeo, benchMat);
+    bench.position.set(0, -0.225, 0);
+    bench.receiveShadow = true;
+    scene.add(bench);
+
+    // Wooden & Metal Rack holding the 3 funnels
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.7 });
+    const rackBaseMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.5 });
+
+    const leftPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 16), metalMat);
+    leftPost.position.set(-3.65, 1.8, -0.45);
+    leftPost.castShadow = true;
+    scene.add(leftPost);
+
+    const rightPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 16), metalMat);
+    rightPost.position.set(3.65, 1.8, -0.45);
+    rightPost.castShadow = true;
+    scene.add(rightPost);
+
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.14, 0.18), rackBaseMat);
+    crossBar.position.set(0, 2.38, -0.45);
+    crossBar.castShadow = true;
+    scene.add(crossBar);
+
+    const footLeft = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 1.8), metalMat);
+    footLeft.position.set(-3.65, 0.06, -0.1);
+    footLeft.castShadow = true;
+    scene.add(footLeft);
+
+    const footRight = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 1.8), metalMat);
+    footRight.position.set(3.65, 0.06, -0.1);
+    footRight.castShadow = true;
+    scene.add(footRight);
+
+    // Shared materials
+    const plasticMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.12,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf1f5f9,
+      transparent: true,
+      opacity: 0.32,
+      roughness: 0.08,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.08,
+      metalness: 0.05
+    });
+    const gradTex = createGraduationTexture();
+    const gradMat = new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+
+    // Store interactive funnel meshes & dynamic scene references
+    const hitTargets = [];
+    const soilVisuals = {};
+    const labelRefs = { soil: {}, cotton: [], glass: [], funnel: null, jar: null };
+
+    function makeLabel(text, cls = '') {
+      const el = document.createElement('div');
+      el.className = 'label-3d ' + cls;
+      el.textContent = text;
+      return new CSS2DObject(el);
+    }
+
+    // Create funnel profile via LatheGeometry (cut plastic bottle)
+    const funnelPoints = [
+      new THREE.Vector2(0.14, 0.0),
+      new THREE.Vector2(0.16, 0.25),
+      new THREE.Vector2(0.24, 0.42),
+      new THREE.Vector2(0.76, 1.15),
+      new THREE.Vector2(0.80, 1.88),
+      new THREE.Vector2(0.83, 1.92)
+    ];
+    const funnelGeo = new THREE.LatheGeometry(funnelPoints, 32);
+
+    Object.values(SOILS).forEach((soil, idx) => {
+      const group = new THREE.Group();
+      group.position.set(soil.x, 0, 0);
+      scene.add(group);
+
+      // Rack clamp ring + highlight ring
+      const clampArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.48), rackBaseMat);
+      clampArm.position.set(0, 2.38, -0.24);
+      group.add(clampArm);
+
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        emissive: 0x000000,
+        roughness: 0.35,
+        metalness: 0.6
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.045, 12, 36), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, 2.38, 0);
+      ring.castShadow = true;
+      group.add(ring);
+
+      // Plastic bottle funnel
+      const funnel = new THREE.Mesh(funnelGeo, plasticMat.clone());
+      funnel.position.set(0, 1.48, 0);
+      funnel.userData.soilKey = soil.key;
+      group.add(funnel);
+      hitTargets.push(funnel);
+
+      // Cotton plug at neck
+      const cottonGroup = new THREE.Group();
+      cottonGroup.position.set(0, 1.85, 0);
+      const cottonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+      for (let i = 0; i < 6; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.14 + Math.random() * 0.05, 12, 12), cottonMat);
+        puff.position.set((Math.random() - 0.5) * 0.14, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.14);
+        cottonGroup.add(puff);
+      }
+      group.add(cottonGroup);
+
+      // Soil layer inside funnel
+      const soilMat = new THREE.MeshStandardMaterial({
+        map: createSoilTexture(soil.key),
+        color: soil.colorDry,
+        roughness: soil.key === 'clay' ? 0.72 : 0.92,
+        metalness: 0.02
+      });
+      const soilGeo = new THREE.CylinderGeometry(0.74, 0.25, 0.72, 28);
+      const soilMesh = new THREE.Mesh(soilGeo, soilMat);
+      soilMesh.position.set(0, 2.38, 0);
+      soilMesh.castShadow = true;
+      soilMesh.receiveShadow = true;
+      soilMesh.userData.soilKey = soil.key;
+      group.add(soilMesh);
+      hitTargets.push(soilMesh);
+
+      // Subtle standing water film on top of soil when freshly poured
+      const topWaterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.04, 28), waterMat.clone());
+      topWaterMesh.position.set(0, 2.74, 0);
+      topWaterMesh.visible = false;
+      topWaterMesh.material.opacity = 0;
+      group.add(topWaterMesh);
+
+      // Collection glass beneath funnel
+      const glassGroup = new THREE.Group();
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.48, 1.25, 32, 1, true), glassMat);
+      glass.position.set(0, 0.64, 0);
+      glassGroup.add(glass);
+
+      const glassBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.06, 32), glassMat);
+      glassBottom.position.set(0, 0.03, 0);
+      glassGroup.add(glassBottom);
+
+      const gradOverlay = new THREE.Mesh(new THREE.CylinderGeometry(0.565, 0.485, 1.15, 24, 1, true, -0.5, 1.0), gradMat);
+      gradOverlay.position.set(0, 0.64, 0);
+      glassGroup.add(gradOverlay);
+
+      // Dynamic water inside collection glass
+      const waterFill = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.45, 1.0, 28), waterMat);
+      waterFill.position.set(0, 0.06, 0);
+      waterFill.scale.y = 0.001;
+      waterFill.visible = false;
+      glassGroup.add(waterFill);
+
+      group.add(glassGroup);
+
+      // CSS2D Labels
+      const soilLbl = makeLabel(I18N[lang][soil.key], 'soil-tag');
+      soilLbl.position.set(0, 3.68, 0);
+      group.add(soilLbl);
+      labelRefs.soil[soil.key] = soilLbl;
+
+      if (idx === 1) {
+        const cotLbl = makeLabel(I18N[lang].cottonPlug, 'subtle');
+        cotLbl.position.set(0.55, 1.85, 0.25);
+        group.add(cotLbl);
+        labelRefs.cotton.push(cotLbl);
+
+        const gLbl = makeLabel(I18N[lang].collectionGlass, 'subtle');
+        gLbl.position.set(0.85, 0.55, 0.35);
+        group.add(gLbl);
+        labelRefs.glass.push(gLbl);
+      }
+
+      if (idx === 0) {
+        const fLbl = makeLabel(I18N[lang].funnelLabel, 'subtle');
+        fLbl.position.set(-0.95, 2.9, 0.2);
+        group.add(fLbl);
+        labelRefs.funnel = fLbl;
+      }
+
+      soilVisuals[soil.key] = {
+        group,
+        ringMat,
+        soilMat,
+        topWaterMesh,
+        waterFill,
+        drips: []
+      };
+    });
+
+    // 100 mL Measuring Jar (animates to pour into funnels)
+    const JAR_HOME = new THREE.Vector3(-4.2, 0, 1.35);
+    const jarGroup = new THREE.Group();
+    jarGroup.position.copy(JAR_HOME);
+    scene.add(jarGroup);
+
+    const jarBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 1.45, 28, 1, true), glassMat);
+    jarBody.position.y = 0.725;
+    jarGroup.add(jarBody);
+    const jarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 28), glassMat);
+    jarBase.position.y = 0.04;
+    jarGroup.add(jarBase);
+    const jarWater = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.34, 1.15, 24), waterMat);
+    jarWater.position.y = 0.62;
+    jarGroup.add(jarWater);
+
+    const jarLabel = makeLabel(I18N[lang].measuringJar, 'subtle');
+    jarLabel.position.set(0, 1.75, 0);
+    jarGroup.add(jarLabel);
+    labelRefs.jar = jarLabel;
+
+    // Animated Pour Stream
+    const streamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 1.3, 12), waterMat);
+    streamMesh.visible = false;
+    scene.add(streamMesh);
+
+    // Droplet geometry pool
+    const dripGeo = new THREE.SphereGeometry(0.045, 10, 10);
+    function spawnDrip(soilKey) {
+      const sv = soilVisuals[soilKey];
+      const drop = new THREE.Mesh(dripGeo, waterMat);
+      drop.position.set(SOILS[soilKey].x + (Math.random() - 0.5) * 0.03, 1.44, (Math.random() - 0.5) * 0.03);
+      scene.add(drop);
+      sv.drips.push({ mesh: drop, vy: 0 });
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. RAYCASTER HOVER & CLICK INTERACTION
+    // -------------------------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitTargets, false);
+      activeHoverKey = hits.length > 0 ? hits[0].object.userData.soilKey : null;
+      renderer.domElement.style.cursor = activeHoverKey ? 'pointer' : 'grab';
+      updateHighlightsAndStatsCard();
+    });
+
+    renderer.domElement.addEventListener('click', (e) => {
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitTargets, false);
+      if (hits.length > 0) {
+        lockedInspectKey = hits[0].object.userData.soilKey;
+        updateHighlightsAndStatsCard();
+      }
+    });
+
+    function updateHighlightsAndStatsCard() {
+      const displayKey = lockedInspectKey || activeHoverKey;
+      Object.keys(SOILS).forEach((k) => {
+        const isHi = (k === displayKey);
+        soilVisuals[k].ringMat.emissive.setHex(isHi ? 0x0ea5e9 : 0x000000);
+        soilVisuals[k].ringMat.emissiveIntensity = isHi ? 0.65 : 0;
+      });
+
+      const card = document.getElementById('stats-card');
+      if (!displayKey) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const s = SOILS[displayKey];
+      const t = I18N[lang];
+      const retained = Math.max(0, s.poured - s.drained);
+      const pct = s.poured > 0 ? (retained / s.poured) * 100 : 0;
+
+      document.getElementById('stats-title').textContent = t[displayKey];
+      document.getElementById('stats-desc').textContent = t[displayKey + 'Desc'];
+      document.getElementById('stats-swatch').style.background =
+        displayKey === 'sand' ? '#d9b36c' : displayKey === 'loam' ? '#6b4731' : '#9e5f50';
+      document.getElementById('stats-lbl-poured').textContent = t.poured;
+      document.getElementById('stats-lbl-drained').textContent = t.drained;
+      document.getElementById('stats-lbl-retained').textContent = t.retained;
+      document.getElementById('stats-lbl-percent').textContent = t.retentionPct;
+      document.getElementById('stats-val-poured').textContent = `${s.poured.toFixed(0)} mL`;
+      document.getElementById('stats-val-drained').textContent = `${s.drained.toFixed(1)} mL`;
+      document.getElementById('stats-val-retained').textContent = `${retained.toFixed(1)} mL`;
+      document.getElementById('stats-val-percent').textContent = `${pct.toFixed(1)}%`;
+    }
+
+    document.getElementById('stats-close').addEventListener('click', () => {
+      lockedInspectKey = null;
+      activeHoverKey = null;
+      updateHighlightsAndStatsCard();
+    });
+
+    // -------------------------------------------------------------------------
+    // 7. UI UPDATES, TOAST & LANGUAGE SWITCH
+    // -------------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function applyLanguage() {
+      const t = I18N[lang];
+      document.getElementById('ui-title').textContent = t.title;
+      document.getElementById('ui-subtitle').textContent = t.subtitle;
+      document.getElementById('btn-lang').textContent = t.langBtn;
+      document.getElementById('ui-lbl-btn').textContent = labelsVisible ? t.labelsOn : t.labelsOff;
+      document.getElementById('ui-table-btn').textContent = t.tableBtn;
+      document.getElementById('ui-info-btn').textContent = t.infoBtn;
+      document.getElementById('ui-pour-btn').textContent = t.pourBtn;
+      document.getElementById('btn-start-pause').textContent = isRunning ? t.pause : t.start;
+      document.getElementById('btn-reset').textContent = t.reset;
+
+      document.getElementById('ui-obs-heading').textContent = t.obsHeading;
+      document.getElementById('th-soil').textContent = t.thSoil;
+      document.getElementById('th-poured').textContent = t.thPoured;
+      document.getElementById('th-drained').textContent = t.thDrained;
+      document.getElementById('th-retained').textContent = t.thRetained;
+      document.getElementById('th-percent').textContent = t.thPercent;
+      document.getElementById('ui-obs-note').textContent = t.obsNote;
+
+      document.getElementById('td-sand-name').textContent = t.sand;
+      document.getElementById('td-loam-name').textContent = t.loam;
+      document.getElementById('td-clay-name').textContent = t.clay;
+
+      document.querySelector('[data-select="all"]').textContent = t.all3;
+      document.querySelector('[data-select="sand"]').textContent = t.sand;
+      document.querySelector('[data-select="loam"]').textContent = t.loamShort;
+      document.querySelector('[data-select="clay"]').textContent = t.clay;
+
+      document.getElementById('info-modal-title').textContent = t.infoTitle;
+      document.getElementById('info-modal-body').innerHTML = t.infoHTML;
+
+      // Update 3D CSS2D labels
+      labelRefs.soil.sand.element.textContent = t.sand;
+      labelRefs.soil.loam.element.textContent = t.loam;
+      labelRefs.soil.clay.element.textContent = t.clay;
+      labelRefs.cotton.forEach(l => l.element.textContent = t.cottonPlug);
+      labelRefs.glass.forEach(l => l.element.textContent = t.collectionGlass);
+      if (labelRefs.funnel) labelRefs.funnel.element.textContent = t.funnelLabel;
+      if (labelRefs.jar) labelRefs.jar.element.textContent = t.measuringJar;
+
+      updateHighlightsAndStatsCard();
+    }
+
+    function updateTelemetryUI() {
+      // Stopwatch
+      const mins = Math.floor(simTime / 60);
+      const secs = Math.floor(simTime % 60);
+      document.getElementById('ui-stopwatch').textContent =
+        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+      const dot = document.getElementById('timer-dot');
+      if (isRunning) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 recording-dot';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+
+      // Observation table
+      ['sand', 'loam', 'clay'].forEach(k => {
+        const s = SOILS[k];
+        const retained = Math.max(0, s.poured - s.drained);
+        const pct = s.poured > 0 ? (retained / s.poured) * 100 : 0;
+        document.getElementById(`td-${k}-poured`).textContent = s.poured.toFixed(0);
+        document.getElementById(`td-${k}-drained`).textContent = s.drained.toFixed(1);
+        document.getElementById(`td-${k}-retained`).textContent = retained.toFixed(1);
+        document.getElementById(`td-${k}-percent`).textContent = `${pct.toFixed(1)}%`;
+      });
+
+      if (lockedInspectKey || activeHoverKey) {
+        updateHighlightsAndStatsCard();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. CONTROL BUTTON LISTENERS
+    // -------------------------------------------------------------------------
+    document.querySelectorAll('.soil-sel-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.soil-sel-btn').forEach(b => b.classList.remove('btn-active'));
+        btn.classList.add('btn-active');
+        selectedSoil = btn.dataset.select;
+      });
+    });
+
+    document.getElementById('btn-pour').addEventListener('click', () => {
+      const targets = selectedSoil === 'all' ? ['sand', 'loam', 'clay'] : [selectedSoil];
+      targets.forEach(k => {
+        if (SOILS[k].poured < 100 && !pourQueue.includes(k) && activePour?.key !== k) {
+          pourQueue.push(k);
+        }
+      });
+      if (pourQueue.length > 0 || activePour) {
+        showToast(I18N[lang].toastPour);
+      }
+    });
+
+    document.getElementById('btn-start-pause').addEventListener('click', () => {
+      isRunning = !isRunning;
+      document.getElementById('btn-start-pause').textContent = isRunning ? I18N[lang].pause : I18N[lang].start;
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      isRunning = false;
+      simTime = 0;
+      pourQueue.length = 0;
+      activePour = null;
+      streamMesh.visible = false;
+      jarGroup.position.copy(JAR_HOME);
+      jarGroup.rotation.set(0, 0, 0);
+      jarWater.visible = true;
+
+      Object.values(SOILS).forEach(s => {
+        s.poured = 0;
+        s.drained = 0;
+        s.wetness = 0;
+        s.dripTimer = 0;
+        const sv = soilVisuals[s.key];
+        sv.soilMat.color.setHex(s.colorDry);
+        sv.topWaterMesh.visible = false;
+        sv.topWaterMesh.material.opacity = 0;
+        sv.waterFill.visible = false;
+        sv.waterFill.scale.y = 0.001;
+        sv.drips.forEach(d => scene.remove(d.mesh));
+        sv.drips = [];
+      });
+
+      document.getElementById('btn-start-pause').textContent = I18N[lang].start;
+      updateTelemetryUI();
+      showToast(I18N[lang].toastReset);
+    });
+
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      speed = speed === 1 ? 5 : 1;
+      e.currentTarget.textContent = speed + 'x';
+      e.currentTarget.classList.toggle('btn-active', speed === 5);
+    });
+
+    document.getElementById('btn-labels').addEventListener('click', (e) => {
+      labelsVisible = !labelsVisible;
+      document.getElementById('label-container').classList.toggle('labels-hidden', !labelsVisible);
+      e.currentTarget.classList.toggle('btn-active', labelsVisible);
+      document.getElementById('ui-lbl-btn').textContent = labelsVisible ? I18N[lang].labelsOn : I18N[lang].labelsOff;
+    });
+
+    document.getElementById('btn-table').addEventListener('click', (e) => {
+      const panel = document.getElementById('obs-panel');
+      const isHidden = panel.classList.toggle('hidden');
+      e.currentTarget.classList.toggle('btn-active', !isHidden);
+    });
+    document.getElementById('obs-close').addEventListener('click', () => {
+      document.getElementById('obs-panel').classList.add('hidden');
+      document.getElementById('btn-table').classList.remove('btn-active');
+    });
+
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      lang = lang === 'en' ? 'kn' : 'en';
+      applyLanguage();
+    });
+
+    document.getElementById('btn-cam-reset').addEventListener('click', () => {
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_TARGET);
+      controls.update();
+    });
+
+    document.getElementById('btn-info').addEventListener('click', () => {
+      document.getElementById('info-modal').classList.remove('hidden');
+    });
+    document.getElementById('info-close').addEventListener('click', () => {
+      document.getElementById('info-modal').classList.add('hidden');
+    });
+    document.getElementById('info-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'info-modal') {
+        document.getElementById('info-modal').classList.add('hidden');
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 9. ANIMATION LOOP (Pouring, Draining, Droplets, Soil Darkening)
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    const tmpColorDry = new THREE.Color();
+    const tmpColorWet = new THREE.Color();
+
+    function stepSimulation(rawDt) {
+      const dt = Math.min(rawDt, 0.05);
+
+      // Handle Measuring Jar pouring queue
+      if (!activePour && pourQueue.length > 0) {
+        const key = pourQueue.shift();
+        activePour = { key, progress: 0 };
+      }
+
+      if (activePour) {
+        const s = SOILS[activePour.key];
+        const targetPos = new THREE.Vector3(s.x - 0.85, 3.35, 0.2);
+        activePour.progress += dt * 0.75;
+
+        if (activePour.progress < 0.35) {
+          // Move jar into position
+          jarGroup.position.lerp(targetPos, dt * 6);
+          jarGroup.rotation.z = THREE.MathUtils.lerp(jarGroup.rotation.z, 0, dt * 6);
+          streamMesh.visible = false;
+        } else if (activePour.progress < 0.85) {
+          // Tilt jar & pour water
+          jarGroup.position.lerp(targetPos, dt * 8);
+          jarGroup.rotation.z = THREE.MathUtils.lerp(jarGroup.rotation.z, -0.85, dt * 8);
+          streamMesh.visible = true;
+          streamMesh.position.set(s.x - 0.12, 3.12, 0.1);
+
+          s.poured = Math.min(100, s.poured + dt * 150);
+          s.wetness = Math.min(1, s.wetness + dt * 1.4);
+          const sv = soilVisuals[s.key];
+          sv.topWaterMesh.visible = true;
+          sv.topWaterMesh.material.opacity = 0.65;
+
+          if (!isRunning) {
+            isRunning = true;
+            document.getElementById('btn-start-pause').textContent = I18N[lang].pause;
+          }
+        } else {
+          // Finish pouring
+          s.poured = 100;
+          streamMesh.visible = false;
+          jarGroup.rotation.z = THREE.MathUtils.lerp(jarGroup.rotation.z, 0, dt * 8);
+          activePour = null;
+        }
+      } else {
+        // Return jar home smoothly
+        jarGroup.position.lerp(JAR_HOME, dt * 4);
+        jarGroup.rotation.z = THREE.MathUtils.lerp(jarGroup.rotation.z, 0, dt * 5);
+        streamMesh.visible = false;
+      }
+
+      // Advance simulated stopwatch & drainage physics
+      if (isRunning && simTime < MAX_TIME) {
+        const simDt = dt * speed;
+        simTime = Math.min(MAX_TIME, simTime + simDt);
+
+        ['sand', 'loam', 'clay'].forEach(k => {
+          const s = SOILS[k];
+          if (s.poured > 0) {
+            const remaining = Math.max(0, s.targetDrained - s.drained);
+            const deltaDrain = remaining * (1 - Math.exp(-s.drainRateK * simDt));
+            s.drained = Math.min(s.targetDrained, s.drained + deltaDrain);
+
+            // Fade standing top water film as it absorbs
+            const sv = soilVisuals[k];
+            if (sv.topWaterMesh.material.opacity > 0) {
+              sv.topWaterMesh.material.opacity = Math.max(0, sv.topWaterMesh.material.opacity - dt * 0.25);
+              if (sv.topWaterMesh.material.opacity <= 0.01) sv.topWaterMesh.visible = false;
+            }
+
+            // Spawn animated drips while actively draining
+            if (remaining > 0.35) {
+              s.dripTimer += simDt * 0.45;
+              if (s.dripTimer >= s.dripInterval) {
+                s.dripTimer = 0;
+                spawnDrip(k);
+              }
+            }
+          }
+        });
+
+        if (simTime >= MAX_TIME) {
+          isRunning = false;
+          document.getElementById('btn-start-pause').textContent = I18N[lang].start;
+          showToast(I18N[lang].toastDone);
+        }
+      }
+
+      // Update soil darkness, glass water level & falling droplets
+      ['sand', 'loam', 'clay'].forEach(k => {
+        const s = SOILS[k];
+        const sv = soilVisuals[k];
+
+        // Wet soil color darkening
+        tmpColorDry.setHex(s.colorDry);
+        tmpColorWet.setHex(s.colorWet);
+        sv.soilMat.color.copy(tmpColorDry).lerp(tmpColorWet, s.wetness);
+
+        // Dynamic collection glass water height (0 to 100 mL -> 0.001 to 1.0 scale)
+        const waterRatio = s.drained / 100;
+        if (waterRatio > 0.002) {
+          sv.waterFill.visible = true;
+          sv.waterFill.scale.y = waterRatio;
+          sv.waterFill.position.y = 0.06 + (waterRatio * 0.5);
+        } else {
+          sv.waterFill.visible = false;
+        }
+
+        // Droplet physics
+        const waterSurfaceY = 0.06 + waterRatio;
+        for (let i = sv.drips.length - 1; i >= 0; i--) {
+          const d = sv.drips[i];
+          d.vy += 9.2 * dt;
+          d.mesh.position.y -= d.vy * dt;
+          if (d.mesh.position.y <= waterSurfaceY) {
+            scene.remove(d.mesh);
+            sv.drips.splice(i, 1);
+          }
+        }
+      });
+
+      updateTelemetryUI();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      controls.update();
+      stepSimulation(dt);
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      applyLanguage();
+      updateTelemetryUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
